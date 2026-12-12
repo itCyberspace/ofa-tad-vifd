@@ -1,0 +1,595 @@
+{
+  "split": 0,
+  "seed": 543,
+  "cap": 0.12,
+  "checkpoints": {
+    "full": {
+      "epoch": 30,
+      "mixed_ap": 0.6315776879393248,
+      "mixed_auc": 0.6565992865636148,
+      "mild_ap": 0.5918046269681103,
+      "mild_auc": 0.6141471792839213,
+      "criterion": 0.6235321951887428
+    },
+    "no_gate": {
+      "epoch": 30,
+      "mixed_ap": 0.6316005574380209,
+      "mixed_auc": 0.6565570088518959,
+      "mild_ap": 0.5919015042312653,
+      "mild_auc": 0.6142581582771832,
+      "criterion": 0.6235793071995913
+    },
+    "no_attention": {
+      "epoch": 30,
+      "mixed_ap": 0.6304740028400021,
+      "mixed_auc": 0.6544854009776722,
+      "mild_ap": 0.5914226437130139,
+      "mild_auc": 0.6133016250495442,
+      "criterion": 0.6224209181450581
+    },
+    "no_position": {
+      "epoch": 29,
+      "mixed_ap": 0.631354020008702,
+      "mixed_auc": 0.6560866693090236,
+      "mild_ap": 0.5917307381027093,
+      "mild_auc": 0.6140573391465187,
+      "criterion": 0.6233071916417384
+    },
+    "no_extrapolation": {
+      "epoch": 30,
+      "mixed_ap": 0.6315400906102193,
+      "mixed_auc": 0.6567472585546307,
+      "mild_ap": 0.5920670407590909,
+      "mild_auc": 0.6147496366759149,
+      "criterion": 0.6237760066499639
+    },
+    "no_interpolation": {
+      "epoch": 22,
+      "mixed_ap": 0.6303349914447318,
+      "mixed_auc": 0.6538618047298189,
+      "mild_ap": 0.5909254419295253,
+      "mild_auc": 0.6121495574052054,
+      "criterion": 0.6218179488773203
+    },
+    "no_noise": {
+      "epoch": 30,
+      "mixed_ap": 0.6312005647763239,
+      "mixed_auc": 0.6563244814374422,
+      "mild_ap": 0.5918839179422288,
+      "mild_auc": 0.6145488175452504,
+      "criterion": 0.6234894454253114
+    },
+    "no_mask_fill": {
+      "epoch": 30,
+      "mixed_ap": 0.6310920666200117,
+      "mixed_auc": 0.6556744616197648,
+      "mild_ap": 0.5913997976626839,
+      "mild_auc": 0.613602853745541,
+      "criterion": 0.6229422949120004
+    },
+    "no_anchor": {
+      "epoch": 29,
+      "mixed_ap": 0.7002594271446627,
+      "mixed_auc": 0.7074223807636412,
+      "mild_ap": 0.6358501818549886,
+      "mild_auc": 0.6489258818866429,
+      "criterion": 0.6731144679124839
+    },
+    "no_bound": {
+      "epoch": 29,
+      "mixed_ap": 0.6975024597038316,
+      "mixed_auc": 0.7006685163165544,
+      "mild_ap": 0.6398669707552451,
+      "mild_auc": 0.6521812656889945,
+      "criterion": 0.6725548031161565
+    },
+    "stronger": {
+      "epoch": 30,
+      "mixed_ap": 0.6317336152523727,
+      "mixed_auc": 0.656625710133439,
+      "mild_ap": 0.5919521496373528,
+      "mild_auc": 0.6146492271105826,
+      "criterion": 0.6237401755334367
+    },
+    "no_row_entropy": {
+      "epoch": 26,
+      "mixed_ap": 0.6317035746399822,
+      "mixed_auc": 0.6566838419870524,
+      "mild_ap": 0.5919453123298845,
+      "mild_auc": 0.6143797066983749,
+      "criterion": 0.6236781089138235
+    },
+    "no_view_raw": {
+      "epoch": 20,
+      "mixed_ap": 0.6185888343638497,
+      "mixed_auc": 0.6479006473774607,
+      "mild_ap": 0.5879520012964331,
+      "mild_auc": 0.6127678689390936,
+      "criterion": 0.6168023379942094
+    },
+    "no_view_standard": {
+      "epoch": 28,
+      "mixed_ap": 0.6222117354768738,
+      "mixed_auc": 0.6516105165807901,
+      "mild_ap": 0.5917754724368323,
+      "mild_auc": 0.615447218919276,
+      "criterion": 0.6202612358534431
+    },
+    "no_view_minmax": {
+      "epoch": 29,
+      "mixed_ap": 0.6363395217080295,
+      "mixed_auc": 0.6582586867485797,
+      "mild_ap": 0.5921423709635991,
+      "mild_auc": 0.6125829039503237,
+      "criterion": 0.624830870842633
+    },
+    "no_view_quantile": {
+      "epoch": 29,
+      "mixed_ap": 0.6353952477965499,
+      "mixed_auc": 0.6538618047298189,
+      "mild_ap": 0.5921572674036302,
+      "mild_auc": 0.607520147971991,
+      "criterion": 0.6222336169754975
+    },
+    "k20_only": {
+      "epoch": 30,
+      "mixed_ap": 0.646455692778726,
+      "mixed_auc": 0.6765490817809486,
+      "mild_ap": 0.6060749461886114,
+      "mild_auc": 0.6286748579733121,
+      "criterion": 0.6394386446803996
+    },
+    "k40_only": {
+      "epoch": 30,
+      "mixed_ap": 0.6336908316395509,
+      "mixed_auc": 0.6613555291319858,
+      "mild_ap": 0.5947702922542901,
+      "mild_auc": 0.6185652001585414,
+      "criterion": 0.6270954632960921
+    },
+    "k80_only": {
+      "epoch": 30,
+      "mixed_ap": 0.6269005542126008,
+      "mixed_auc": 0.6513779891663365,
+      "mild_ap": 0.5876106276689967,
+      "mild_auc": 0.6087990487514864,
+      "criterion": 0.6186720549498551
+    }
+  },
+  "configs": {
+    "full": {},
+    "no_gate": {
+      "use_gate": false
+    },
+    "no_attention": {
+      "use_attention": false
+    },
+    "no_position": {
+      "use_position": false
+    },
+    "no_extrapolation": {
+      "recipe": "no_extrapolation"
+    },
+    "no_interpolation": {
+      "recipe": "no_interpolation"
+    },
+    "no_noise": {
+      "recipe": "no_noise"
+    },
+    "no_mask_fill": {
+      "recipe": "no_mask_fill"
+    },
+    "no_anchor": {
+      "use_anchor": false,
+      "cap": null
+    },
+    "no_bound": {
+      "cap": null
+    },
+    "stronger": {
+      "recipe": "matched_strong"
+    },
+    "no_row_entropy": {
+      "row_entropy": false
+    },
+    "no_view_raw": {
+      "views": [
+        "standard",
+        "minmax",
+        "quantile"
+      ]
+    },
+    "no_view_standard": {
+      "views": [
+        "raw",
+        "minmax",
+        "quantile"
+      ]
+    },
+    "no_view_minmax": {
+      "views": [
+        "raw",
+        "standard",
+        "quantile"
+      ]
+    },
+    "no_view_quantile": {
+      "views": [
+        "raw",
+        "standard",
+        "minmax"
+      ]
+    },
+    "k20_only": {
+      "scale": "k20"
+    },
+    "k40_only": {
+      "scale": "k40"
+    },
+    "k80_only": {
+      "scale": "k80"
+    }
+  },
+  "schema": {
+    "Month": {
+      "classes": 12,
+      "ordered": 0,
+      "type": "category",
+      "vocabulary": [
+        "Apr",
+        "Aug",
+        "Dec",
+        "Feb",
+        "Jan",
+        "Jul",
+        "Jun",
+        "Mar",
+        "May",
+        "Nov",
+        "Oct",
+        "Sep"
+      ]
+    },
+    "WeekOfMonth": {
+      "classes": 5,
+      "ordered": 5,
+      "type": "numeric",
+      "edges": [
+        1.5,
+        2.5,
+        3.5,
+        4.5
+      ],
+      "mean": 2.806105973873477,
+      "std": 1.2770407636079841,
+      "range_1_99": [
+        1.0,
+        5.0
+      ]
+    },
+    "DayOfWeek": {
+      "classes": 7,
+      "ordered": 0,
+      "type": "category",
+      "vocabulary": [
+        "Friday",
+        "Monday",
+        "Saturday",
+        "Sunday",
+        "Thursday",
+        "Tuesday",
+        "Wednesday"
+      ]
+    },
+    "Make": {
+      "classes": 18,
+      "ordered": 0,
+      "type": "category",
+      "vocabulary": [
+        "Accura",
+        "BMW",
+        "Chevrolet",
+        "Dodge",
+        "Ferrari",
+        "Ford",
+        "Honda",
+        "Lexus",
+        "Mazda",
+        "Mecedes",
+        "Mercury",
+        "Nisson",
+        "Pontiac",
+        "Porche",
+        "Saab",
+        "Saturn",
+        "Toyota",
+        "VW"
+      ]
+    },
+    "AccidentArea": {
+      "classes": 2,
+      "ordered": 0,
+      "type": "category",
+      "vocabulary": [
+        "Rural",
+        "Urban"
+      ]
+    },
+    "DayOfWeekClaimed": {
+      "classes": 8,
+      "ordered": 0,
+      "type": "category",
+      "vocabulary": [
+        "0",
+        "Friday",
+        "Monday",
+        "Saturday",
+        "Sunday",
+        "Thursday",
+        "Tuesday",
+        "Wednesday"
+      ]
+    },
+    "MonthClaimed": {
+      "classes": 13,
+      "ordered": 0,
+      "type": "category",
+      "vocabulary": [
+        "0",
+        "Apr",
+        "Aug",
+        "Dec",
+        "Feb",
+        "Jan",
+        "Jul",
+        "Jun",
+        "Mar",
+        "May",
+        "Nov",
+        "Oct",
+        "Sep"
+      ]
+    },
+    "WeekOfMonthClaimed": {
+      "classes": 5,
+      "ordered": 5,
+      "type": "numeric",
+      "edges": [
+        1.5,
+        2.5,
+        3.5,
+        4.5
+      ],
+      "mean": 2.6958755320710406,
+      "std": 1.2523779877366135,
+      "range_1_99": [
+        1.0,
+        5.0
+      ]
+    },
+    "VehiclePrice": {
+      "classes": 6,
+      "ordered": 6,
+      "type": "ordinal",
+      "vocabulary": [
+        "less than 20,000",
+        "20,000 to 29,000",
+        "30,000 to 39,000",
+        "40,000 to 59,000",
+        "60,000 to 69,000",
+        "more than 69,000"
+      ]
+    },
+    "Days:Policy-Accident": {
+      "classes": 5,
+      "ordered": 4,
+      "type": "ordinal",
+      "vocabulary": [
+        "1 to 7",
+        "8 to 15",
+        "15 to 30",
+        "more than 30",
+        "none"
+      ]
+    },
+    "Days:Policy-Claim": {
+      "classes": 4,
+      "ordered": 3,
+      "type": "ordinal",
+      "vocabulary": [
+        "8 to 15",
+        "15 to 30",
+        "more than 30",
+        "none"
+      ]
+    },
+    "PastNumberOfClaims": {
+      "classes": 4,
+      "ordered": 4,
+      "type": "ordinal",
+      "vocabulary": [
+        "none",
+        "1",
+        "2 to 4",
+        "more than 4"
+      ]
+    },
+    "AgeOfVehicle": {
+      "classes": 8,
+      "ordered": 8,
+      "type": "ordinal",
+      "vocabulary": [
+        "new",
+        "2 years",
+        "3 years",
+        "4 years",
+        "5 years",
+        "6 years",
+        "7 years",
+        "more than 7"
+      ]
+    },
+    "AgeOfPolicyHolder": {
+      "classes": 9,
+      "ordered": 9,
+      "type": "ordinal",
+      "vocabulary": [
+        "16 to 17",
+        "18 to 20",
+        "21 to 25",
+        "26 to 30",
+        "31 to 35",
+        "36 to 40",
+        "41 to 50",
+        "51 to 65",
+        "over 65"
+      ]
+    },
+    "AgentType": {
+      "classes": 2,
+      "ordered": 0,
+      "type": "category",
+      "vocabulary": [
+        "External",
+        "Internal"
+      ]
+    },
+    "NumberOfCars": {
+      "classes": 5,
+      "ordered": 5,
+      "type": "ordinal",
+      "vocabulary": [
+        "1 vehicle",
+        "2 vehicles",
+        "3 to 4",
+        "5 to 8",
+        "more than 8"
+      ]
+    }
+  },
+  "reference_rows": 4348,
+  "fit_queries": 2465,
+  "monitor_queries": 435,
+  "fit_mixed": {
+    "extrapolation": {
+      "count": 617,
+      "mean_fields_changed": 2.5089141004862237
+    },
+    "interpolation": {
+      "count": 616,
+      "mean_fields_changed": 2.1185064935064934
+    },
+    "noise": {
+      "count": 616,
+      "mean_fields_changed": 1.625
+    },
+    "mask_fill": {
+      "count": 616,
+      "mean_fields_changed": 1.900974025974026
+    }
+  },
+  "fit_noise": {
+    "noise": {
+      "count": 2465,
+      "mean_fields_changed": 1.715212981744422
+    }
+  },
+  "monitor_mixed": {
+    "extrapolation": {
+      "count": 109,
+      "mean_fields_changed": 2.5871559633027523
+    },
+    "interpolation": {
+      "count": 109,
+      "mean_fields_changed": 2.018348623853211
+    },
+    "noise": {
+      "count": 109,
+      "mean_fields_changed": 1.5779816513761469
+    },
+    "mask_fill": {
+      "count": 108,
+      "mean_fields_changed": 1.9907407407407407
+    }
+  },
+  "fit_mild": {
+    "extrapolation": {
+      "count": 617,
+      "mean_fields_changed": 1.4764991896272286
+    },
+    "interpolation": {
+      "count": 616,
+      "mean_fields_changed": 1.5649350649350648
+    },
+    "noise": {
+      "count": 616,
+      "mean_fields_changed": 1.176948051948052
+    },
+    "mask_fill": {
+      "count": 616,
+      "mean_fields_changed": 1.2305194805194806
+    }
+  },
+  "monitor_mild": {
+    "extrapolation": {
+      "count": 109,
+      "mean_fields_changed": 1.4862385321100917
+    },
+    "interpolation": {
+      "count": 109,
+      "mean_fields_changed": 1.5963302752293578
+    },
+    "noise": {
+      "count": 109,
+      "mean_fields_changed": 1.1559633027522935
+    },
+    "mask_fill": {
+      "count": 108,
+      "mean_fields_changed": 1.212962962962963
+    }
+  },
+  "fit_matched_strong": {
+    "extrapolation": {
+      "count": 617,
+      "mean_fields_changed": 2.5299837925445705
+    },
+    "interpolation": {
+      "count": 616,
+      "mean_fields_changed": 2.146103896103896
+    },
+    "noise": {
+      "count": 616,
+      "mean_fields_changed": 1.724025974025974
+    },
+    "mask_fill": {
+      "count": 616,
+      "mean_fields_changed": 1.8766233766233766
+    }
+  },
+  "recipe_ablations": {
+    "no_extrapolation": {
+      "extrapolation": 0,
+      "interpolation": 822,
+      "noise": 822,
+      "mask_fill": 821
+    },
+    "no_interpolation": {
+      "extrapolation": 823,
+      "interpolation": 0,
+      "noise": 821,
+      "mask_fill": 821
+    },
+    "no_noise": {
+      "extrapolation": 823,
+      "interpolation": 821,
+      "noise": 0,
+      "mask_fill": 821
+    },
+    "no_mask_fill": {
+      "extrapolation": 823,
+      "interpolation": 821,
+      "noise": 821,
+      "mask_fill": 0
+    }
+  }
+}

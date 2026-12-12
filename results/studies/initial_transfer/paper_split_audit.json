@@ -1,0 +1,48 @@
+{
+  "data": "data/carclaims.csv",
+  "csv_sha256": "a9ff2d9b5f2d7beb2d0bc99d7a74010a0a765147c0234cb0d8d0403bf6ace2d6",
+  "official_split_code": "https://github.com/amazon-science/AnoLLM-large-language-models-for-tabular-anomaly-detection/blob/a051ba450743ea5a57175be305212464fb7bdc16/src/data_utils.py#L493-L547",
+  "official_metric_code": "https://github.com/amazon-science/AnoLLM-large-language-models-for-tabular-anomaly-detection/blob/a051ba450743ea5a57175be305212464fb7bdc16/src/get_results.py#L60-L76",
+  "splits": [
+    {
+      "split": 0,
+      "train_rows": 7248,
+      "test_rows": 8172,
+      "test_fraud": 923,
+      "official_test_order_sha256": "81b596746be35290489d1b3558fa1e6bcd78ebce420dde8d5542989ff210de81",
+      "methods_with_cutoff_ties": []
+    },
+    {
+      "split": 1,
+      "train_rows": 7248,
+      "test_rows": 8172,
+      "test_fraud": 923,
+      "official_test_order_sha256": "c63963ce437a4bd527bfd128c6ec59af74e1186323d7dc43899f4f8a0e6f62f1",
+      "methods_with_cutoff_ties": []
+    },
+    {
+      "split": 2,
+      "train_rows": 7248,
+      "test_rows": 8172,
+      "test_fraud": 923,
+      "official_test_order_sha256": "a38c35849c5f6d3e7ddae4e934bf0131d0836a8a6445a6d6ea34cb5d3ee90052",
+      "methods_with_cutoff_ties": []
+    },
+    {
+      "split": 3,
+      "train_rows": 7248,
+      "test_rows": 8172,
+      "test_fraud": 923,
+      "official_test_order_sha256": "bdb108af280018af54f37aef2ba633c683bf21b32733a0229457fdeeab3e43a3",
+      "methods_with_cutoff_ties": []
+    },
+    {
+      "split": 4,
+      "train_rows": 7248,
+      "test_rows": 8172,
+      "test_fraud": 923,
+      "official_test_order_sha256": "b99166ab10e2dd66095532ab07e44e71e0a4d04c8edd1cb1d55d244f8fa85fa3",
+      "methods_with_cutoff_ties": []
+    }
+  ]
+}
