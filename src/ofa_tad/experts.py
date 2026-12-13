@@ -9,12 +9,14 @@ WIDTH = 16
 
 
 class ViewExpert(nn.Module):
-    def __init__(self, attention):
+    def __init__(self, attention, profile_context=False):
         super().__init__()
         self.encode = nn.Sequential(nn.Linear(1, WIDTH), nn.LayerNorm(WIDTH), nn.GELU())
         self.position = nn.Parameter(torch.randn(K, WIDTH) * 0.01)
         self.attention = nn.Sequential(nn.Linear(WIDTH, WIDTH), nn.Tanh(), nn.Linear(WIDTH, 1)) if attention else None
         self.score = nn.Sequential(nn.Linear(WIDTH, WIDTH), nn.GELU(), nn.Linear(WIDTH, 1))
+        self.profile_context = (nn.Sequential(nn.Linear(K, WIDTH), nn.LayerNorm(WIDTH), nn.GELU())
+                                if profile_context else None)
 
     def forward(self, view, use_position=True):
         token = self.encode(view.unsqueeze(-1))
@@ -25,15 +27,17 @@ class ViewExpert(nn.Module):
         else:
             weight = self.attention(token).softmax(dim=1)
             embedding = (weight * token).sum(dim=1)
+        if self.profile_context is not None:
+            embedding = embedding + self.profile_context(view)
         return embedding, self.score(embedding).squeeze(-1)
 
 
 class ViewMixture(nn.Module):
-    def __init__(self, views, gate, attention, use_position=True):
+    def __init__(self, views, gate, attention, use_position=True, profile_context=False):
         super().__init__()
         self.indices = tuple(VIEWS.index(view) for view in views)
         self.use_position = use_position
-        self.experts = nn.ModuleList(ViewExpert(attention) for _ in views)
+        self.experts = nn.ModuleList(ViewExpert(attention, profile_context) for _ in views)
         self.gate = nn.Sequential(nn.Linear(len(views) * WIDTH, WIDTH), nn.GELU(),
                                   nn.Linear(WIDTH, len(views))) if gate else None
 
@@ -44,16 +48,3 @@ class ViewMixture(nn.Module):
         if self.gate is None:
             return scores, None
         return scores, self.gate(torch.cat(vectors, dim=1))
-
-    def forward(self, profile):
-        scores, gate_logits = self.components(profile)
-        weight = (torch.full_like(scores, 1 / len(self.indices)) if gate_logits is None else
-                  (gate_logits / 0.4).softmax(dim=1))
-        return (scores * weight).sum(dim=1).sigmoid(), weight
-
-
-@torch.inference_mode()
-def predict(model, profiles):
-    model.eval()
-    scores, weights = zip(*(model(batch) for batch in profiles.split(512)))
-    return torch.cat(scores).numpy(), torch.cat(weights).numpy()

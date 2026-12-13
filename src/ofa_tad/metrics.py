@@ -66,3 +66,55 @@ def paired_f1(orders, labels, methods, draws=1000):
     low, high = np.quantile(distribution, [0.025, 0.975], axis=0)
     return pd.DataFrame({'method': methods, 'f1_delta_pp': 100 * (centered - centered[0]),
                          'lower95_pp': low, 'upper95_pp': high})
+
+
+def paired_ranking(root, methods, labels, draws=1000):
+    """Bootstrap AP and AUC differences with shared case weights and exact tie handling."""
+    ids, first, last = [], [], []
+    for split, (_, test) in enumerate(official_splits(labels)):
+        for offset in SEED_OFFSETS:
+            seed = 543 + split + offset
+            with np.load(root / f'split_{split:02d}' / f'seed_{seed}' / 'scores.npz', allow_pickle=False) as saved:
+                for method in methods:
+                    scores = saved[method]
+                    order = np.argsort(-scores, kind='stable')
+                    sorted_scores = scores[order]
+                    ids.append(saved['row_number'][order] - 1)
+                    boundary = sorted_scores[:-1] != sorted_scores[1:]
+                    index = np.arange(len(test))
+                    first.append(np.maximum.accumulate(np.where(np.r_[True, boundary], index, 0)))
+                    last.append(np.minimum.accumulate(np.where(np.r_[boundary, True], index, len(test) - 1)[::-1])[::-1])
+    ids, first, last = map(np.asarray, (ids, first, last))
+    positive = labels[ids]
+
+    def measure(weights):
+        cases = weights[ids]
+        true_pos = cases * positive
+        cum_pos = true_pos.cumsum(axis=1, dtype=np.int32)
+        cum_all = cases.cumsum(axis=1, dtype=np.int32)
+        cum_neg = cum_all - cum_pos
+        pos_end = np.take_along_axis(cum_pos, last, axis=1)
+        all_end = np.take_along_axis(cum_all, last, axis=1)
+        neg_before = np.take_along_axis(np.pad(cum_neg, ((0, 0), (1, 0))), first, axis=1)
+        neg_after = cum_neg[:, -1:] - (neg_before + all_end - pos_end) / 2
+        ap = (true_pos * pos_end / np.maximum(all_end, 1)).sum(axis=1) / cum_pos[:, -1]
+        auc = (true_pos * neg_after).sum(axis=1) / (cum_pos[:, -1] * cum_neg[:, -1])
+        return np.stack((ap, auc)).reshape(2, -1, len(methods)).mean(axis=1)
+
+    observed = measure(np.ones(len(labels), dtype=np.int16))
+    rng = np.random.default_rng(65112)
+    cases = np.unique(ids)
+    strata = [cases[labels[cases] == value] for value in (False, True)]
+    distribution = []
+    for _ in range(draws):
+        weights = np.zeros(len(labels), dtype=np.int16)
+        for pool in strata:
+            weights[pool] = np.bincount(rng.integers(len(pool), size=len(pool)), minlength=len(pool))
+        values = measure(weights)
+        distribution.append(values - values[:, :1])
+    interval = np.quantile(distribution, [0.025, 0.975], axis=0)
+    return pd.DataFrame([
+        {'metric': metric, 'method': method, 'delta': observed[i, j] - observed[i, 0],
+         'lower95': interval[0, i, j], 'upper95': interval[1, i, j]}
+        for i, metric in enumerate(('ap', 'roc_auc')) for j, method in enumerate(methods)
+    ])

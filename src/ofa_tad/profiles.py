@@ -4,7 +4,6 @@ import numpy as np
 import torch
 from scipy.spatial.distance import cdist
 from sklearn.cluster import MiniBatchKMeans
-from sklearn.covariance import LedoitWolf
 from sklearn.preprocessing import QuantileTransformer
 
 from .perturbations import RECIPES, synthetic_rows
@@ -12,6 +11,7 @@ from .protocol import load_split, normal_partitions, typed_schema
 
 VIEWS = ('raw', 'standard', 'minmax', 'quantile')
 K = 20
+PROFILE_RANKS = (1, 2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 40, 50, 60, 70, 80)
 
 
 def encode_fields(frame, buckets, schema, reference_ids):
@@ -58,32 +58,29 @@ def view_matrices(codes, fit_codes, grids, schema):
     return {name: np.column_stack(parts).astype(np.float32) for name, parts in views.items()}
 
 
-def top_distances(query, reference, k=K, with_indices=False, exclude_self=False):
+def top_distances(query, reference, k):
     ref_squared = np.einsum('ij,ij->i', reference, reference)
-    chunks, indices = [], []
+    chunks = []
     for start in range(0, len(query), 256):
         batch = query[start:start+256]
         squared = -2 * (batch @ reference.T)
         squared += np.einsum('ij,ij->i', batch, batch)[:, None]
         squared += ref_squared
         np.maximum(squared, 0, out=squared)
-        if exclude_self:
-            rows = np.arange(len(batch))
-            squared[rows, start + rows] = np.inf
-        if with_indices:
-            nearest = np.argpartition(squared, k - 1, axis=1)[:, :k]
-            subset = np.take_along_axis(squared, nearest, axis=1)
-            order = np.argsort(subset, axis=1)
-            indices.append(np.take_along_axis(nearest, order, axis=1))
-            chunks.append(np.sqrt(np.take_along_axis(subset, order, axis=1)))
-        else:
-            squared.partition(k - 1, axis=1)
-            chunks.append(np.sqrt(np.sort(squared[:, :k], axis=1)))
-    distance = np.concatenate(chunks)
-    return (distance, np.concatenate(indices)) if with_indices else distance
+        nearest = np.argpartition(squared, k - 1, axis=1)[:, :k]
+        subset = np.take_along_axis(squared, nearest, axis=1)
+        chunks.append(np.sqrt(np.sort(subset, axis=1)))
+    return np.concatenate(chunks)
 
 
-def prepare_split(split, diagnose=False, ablate=False, extended=False, include_covariance=False):
+def normal_quantile_features(features):
+    scaler = QuantileTransformer(n_quantiles=1000, output_distribution='uniform', subsample=None)
+    scaler.fit(features['fit'])
+    return {group: scaler.transform(values) for group, values in features.items()}
+
+
+def prepare_split(split, ablate=False, perturbation_draws=1):
+    """Fit normal-only feature maps and return the anchor and expert inputs."""
     frame, _, partitions = load_split(split)
     train_ids = partitions['train']
     reference, fit, monitor = normal_partitions(train_ids, split)
@@ -99,38 +96,39 @@ def prepare_split(split, diagnose=False, ablate=False, extended=False, include_c
     kmeans.fit(space['minmax'][fit])
     fit_clusters = kmeans.predict(space['minmax'][fit])
     monitor_clusters = kmeans.predict(space['minmax'][monitor])
-    altered, altered_audit, _ = synthetic_rows(codes[fit], grids, fit_clusters, normal_rows, 243 + split)
-    noisy, noise_audit, _ = synthetic_rows(codes[fit], grids, fit_clusters, normal_rows, 343 + split, noise_only=True)
     monitor_known = normal_rows | set(map(tuple, codes[monitor]))
-    monitor_alt, monitor_audit, monitor_recipe = synthetic_rows(codes[monitor], grids, monitor_clusters, monitor_known, 443 + split)
-    datasets = {'fit': {view: x[fit] for view, x in space.items()},
-                'monitor': {view: x[monitor] for view, x in space.items()},
-                'mixed': view_matrices(altered, fit_codes, grids, schema),
-                'noise': view_matrices(noisy, fit_codes, grids, schema),
-                'monitor_alt': view_matrices(monitor_alt, fit_codes, grids, schema),
-                'pool': {view: x[partitions['pool']] for view, x in space.items()}}
-    audit = {'schema': schema, 'reference_rows': len(reference), 'fit_queries': len(fit),
-             'monitor_queries': len(monitor), 'fit_mixed': altered_audit, 'fit_noise': noise_audit,
-             'monitor_mixed': monitor_audit}
-    if diagnose or ablate or extended:
-        mild, mild_audit, mild_assignments = synthetic_rows(
-            codes[fit], grids, fit_clusters, normal_rows, 643 + split, mild=True)
-        mild_monitor, mild_monitor_audit, mild_recipe = synthetic_rows(
-            codes[monitor], grids, monitor_clusters, monitor_known, 743 + split, mild=True)
-        datasets['mild'] = view_matrices(mild, fit_codes, grids, schema)
-        datasets['monitor_mild'] = view_matrices(mild_monitor, fit_codes, grids, schema)
-        audit.update(fit_mild=mild_audit, monitor_mild=mild_monitor_audit)
-    else:
-        mild_recipe = None
-
+    monitor_alt, monitor_audit, _ = synthetic_rows(
+        codes[monitor], grids, monitor_clusters, monitor_known, 443 + split)
+    mild, mild_audit, mild_assignments = synthetic_rows(
+        codes[fit], grids, fit_clusters, normal_rows, 643 + split, mild=True)
+    mild_monitor, mild_monitor_audit, monitor_assignments = synthetic_rows(
+        codes[monitor], grids, monitor_clusters, monitor_known, 743 + split, mild=True)
+    datasets = {
+        'fit': {view: x[fit] for view, x in space.items()},
+        'monitor': {view: x[monitor] for view, x in space.items()},
+        'pool': {view: x[partitions['pool']] for view, x in space.items()},
+        'monitor_alt': view_matrices(monitor_alt, fit_codes, grids, schema),
+        'mild': view_matrices(mild, fit_codes, grids, schema),
+        'monitor_mild': view_matrices(mild_monitor, fit_codes, grids, schema),
+    }
+    audit = {
+        'schema': schema, 'reference_rows': len(reference), 'fit_queries': len(fit),
+        'monitor_queries': len(monitor), 'fit_mild': mild_audit,
+        'monitor_mixed': monitor_audit, 'monitor_mild': mild_monitor_audit,
+    }
+    if perturbation_draws > 1:
+        groups = (
+            ('mild', fit, fit_clusters, normal_rows, mild_assignments),
+            ('monitor_mild', monitor, monitor_clusters, monitor_known, monitor_assignments),
+        )
+        for group, query, clusters, known, assignments in groups:
+            for draw in range(1, perturbation_draws):
+                seed = 10000 * (split + 1) + 2 * draw + int(group == 'monitor_mild')
+                rows, _, _ = synthetic_rows(codes[query], grids, clusters, known, seed,
+                                            mild=True, assigned=assignments)
+                datasets[f'{group}_{draw}'] = view_matrices(rows, fit_codes, grids, schema)
     if ablate:
         source = codes[fit]
-        if extended:
-            strong, strength_audit, strong_assignments = synthetic_rows(
-                source, grids, fit_clusters, normal_rows, 643 + split)
-            np.testing.assert_array_equal(mild_assignments, strong_assignments)
-            datasets['matched_strong'] = view_matrices(strong, fit_codes, grids, schema)
-            audit['fit_matched_strong'] = strength_audit
         sizes = np.array([len(grid) for grid in grids])
         can_extrapolate = ((source > 0) & (source < sizes - 1)).any(axis=1)
         audit['recipe_ablations'] = {}
@@ -160,46 +158,27 @@ def prepare_split(split, diagnose=False, ablate=False, extended=False, include_c
             audit['recipe_ablations'][name] = {label: int((new_recipe == i).sum())
                                                for i, label in enumerate(RECIPES)}
 
-    profiles = {group: [] for group in datasets}
-    scales = {}
-    extra = {group: [] for group in datasets}
+    families = {'ranked_profiles': np.asarray(PROFILE_RANKS) - 1}
+    if ablate:
+        families['nearby_profiles'] = np.arange(K)
+    anchors = {group: [] for group in datasets}
+    sequences = {family: {group: [] for group in datasets} for family in families}
     for view in VIEWS:
         refs = space[view][reference]
-        if extended:
-            neighbors = {group: top_distances(matrices[view], refs, k=80, with_indices=True)
-                         for group, matrices in datasets.items()}
-            ref_radius = top_distances(refs, refs, exclude_self=True).mean(1)
-            features = {group: np.column_stack([d[:, :k].mean(1) for k in (5, 40, 80)] +
-                                               [d[:, :K].mean(1) / np.maximum(ref_radius[ids[:, :K]].mean(1), 1e-6)])
-                        for group, (d, ids) in neighbors.items()}
-            extra_scale = QuantileTransformer(n_quantiles=1000, output_distribution='uniform', subsample=None)
-            extra_scale.fit(features['fit'])
-            for group, matrix in features.items():
-                extra[group].append(extra_scale.transform(matrix))
-            raw = {group: d[:, :K] for group, (d, _) in neighbors.items()}
-        else:
-            raw = {group: top_distances(matrices[view], refs) for group, matrices in datasets.items()}
+        distances = {group: top_distances(matrices[view], refs, k=160)
+                     for group, matrices in datasets.items()}
         direct = np.sort(cdist(datasets['fit'][view][:12], refs), axis=1)[:, :K]
-        np.testing.assert_allclose(raw['fit'][:12], direct, atol=0.003, rtol=5e-4)
-        scaler = QuantileTransformer(n_quantiles=1000, output_distribution='uniform', subsample=None)
-        scaler.fit(raw['fit'].reshape(-1, 1))
-        scales[view] = scaler.quantiles_.ravel()
-        for group, values in raw.items():
-            profiles[group].append(scaler.transform(values.reshape(-1, 1)).reshape(values.shape))
-    profiles = {name: torch.from_numpy(np.stack(views, axis=1)) for name, views in profiles.items()}
-    if extended:
-        profiles['extra_distances'] = {name: torch.from_numpy(np.stack(views, axis=1)) for name, views in extra.items()}
-    if include_covariance:
-        # Partial whitening discounts redundant directions without fully amplifying rare categories.
-        fit_matrix = space['minmax'][schema_ids]
-        covariance = LedoitWolf().fit(fit_matrix)
-        eigenvalues, eigenvectors = np.linalg.eigh(covariance.covariance_)
-        projection = (eigenvectors * np.maximum(eigenvalues, 1e-8)**(-0.25)).astype(np.float32)
-        white_ref = space['minmax'][reference] @ projection
-        radii = {group: top_distances(matrices['minmax'] @ projection, white_ref, k=40).mean(1)
-                 for group, matrices in datasets.items()}
-        quantiles = QuantileTransformer(n_quantiles=1000, output_distribution='uniform', subsample=None)
-        quantiles.fit(radii['fit'].reshape(-1, 1))
-        profiles['covariance_distances'] = {group: torch.from_numpy(quantiles.transform(d[:, None]).ravel())
-                                            for group, d in radii.items()}
-    return partitions['pool'] + 1, profiles, scales, audit, {'monitor_alt': monitor_recipe, 'monitor_mild': mild_recipe}
+        np.testing.assert_allclose(distances['fit'][:12, :K], direct, atol=0.003, rtol=5e-4)
+        means = {group: np.column_stack((d[:, :80].mean(1), d.mean(1))) for group, d in distances.items()}
+        for group, values in normal_quantile_features(means).items():
+            anchors[group].append(values)
+        for family, columns in families.items():
+            selected = {group: d[:, columns] for group, d in distances.items()}
+            for group, values in normal_quantile_features(selected).items():
+                sequences[family][group].append(values)
+
+    inputs = {'anchor_distances': anchors, **sequences}
+    tensors = {name: {group: torch.from_numpy(np.stack(views, axis=1))
+                      for group, views in groups.items()}
+               for name, groups in inputs.items()}
+    return partitions['pool'] + 1, tensors, audit

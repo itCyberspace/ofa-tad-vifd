@@ -1,8 +1,39 @@
 {
   "split": 0,
   "seed": 2543,
-  "anchor_neighbors": 80,
-  "expert_neighbors": 20,
+  "anchor_neighbors": [
+    80,
+    160
+  ],
+  "anchor_weights": [
+    0.3,
+    0.3,
+    0.3,
+    0.1
+  ],
+  "expert_ranks": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    8,
+    10,
+    12,
+    14,
+    16,
+    20,
+    24,
+    28,
+    32,
+    40,
+    50,
+    60,
+    70,
+    80
+  ],
+  "center_expert_profiles": true,
   "views": [
     "raw",
     "standard",
@@ -11,12 +42,12 @@
   ],
   "correction_cap": 0.12,
   "checkpoint": {
-    "epoch": 28,
-    "mixed_ap": 0.6257499477273865,
-    "mixed_auc": 0.6496815959836173,
-    "mild_ap": 0.5872868974244827,
-    "mild_auc": 0.608297000924825,
-    "criterion": 0.6177538605150779
+    "epoch": 25,
+    "mixed_ap": 0.6236234343461526,
+    "mixed_auc": 0.6455489496630995,
+    "mild_ap": 0.5844293517662856,
+    "mild_auc": 0.6043440348791123,
+    "criterion": 0.6144864426636625
   },
   "csv_sha256": "a9ff2d9b5f2d7beb2d0bc99d7a74010a0a765147c0234cb0d8d0403bf6ace2d6",
   "schema": {
@@ -259,28 +290,22 @@
   "reference_rows": 4348,
   "fit_queries": 2465,
   "monitor_queries": 435,
-  "fit_mixed": {
+  "fit_mild": {
     "extrapolation": {
       "count": 617,
-      "mean_fields_changed": 2.5089141004862237
+      "mean_fields_changed": 1.4764991896272286
     },
     "interpolation": {
       "count": 616,
-      "mean_fields_changed": 2.1185064935064934
+      "mean_fields_changed": 1.5649350649350648
     },
     "noise": {
       "count": 616,
-      "mean_fields_changed": 1.625
+      "mean_fields_changed": 1.176948051948052
     },
     "mask_fill": {
       "count": 616,
-      "mean_fields_changed": 1.900974025974026
-    }
-  },
-  "fit_noise": {
-    "noise": {
-      "count": 2465,
-      "mean_fields_changed": 1.715212981744422
+      "mean_fields_changed": 1.2305194805194806
     }
   },
   "monitor_mixed": {
@@ -299,24 +324,6 @@
     "mask_fill": {
       "count": 108,
       "mean_fields_changed": 1.9907407407407407
-    }
-  },
-  "fit_mild": {
-    "extrapolation": {
-      "count": 617,
-      "mean_fields_changed": 1.4764991896272286
-    },
-    "interpolation": {
-      "count": 616,
-      "mean_fields_changed": 1.5649350649350648
-    },
-    "noise": {
-      "count": 616,
-      "mean_fields_changed": 1.176948051948052
-    },
-    "mask_fill": {
-      "count": 616,
-      "mean_fields_changed": 1.2305194805194806
     }
   },
   "monitor_mild": {

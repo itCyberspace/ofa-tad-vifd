@@ -5,7 +5,7 @@ import numpy as np
 RECIPES = ('extrapolation', 'interpolation', 'noise', 'mask_fill')
 
 
-def synthetic_rows(source, grids, clusters, known_normal, seed, noise_only=False, mild=False, assigned=None):
+def synthetic_rows(source, grids, clusters, known_normal, seed, mild=False, assigned=None):
     rng = np.random.default_rng(seed)
     result = source.copy()
     sizes = np.array([len(grid) for grid in grids])
@@ -13,8 +13,6 @@ def synthetic_rows(source, grids, clusters, known_normal, seed, noise_only=False
     interior = (source > 0) & (source < sizes - 1)
     if assigned is not None:
         labels = np.asarray(assigned)
-    elif noise_only:
-        labels = np.full(len(source), RECIPES.index('noise'), dtype=int)
     else:
         # An endpoint can never change when pushed outwards and snapped to its legal grid.
         counts = np.bincount(np.arange(len(source)) % len(RECIPES))

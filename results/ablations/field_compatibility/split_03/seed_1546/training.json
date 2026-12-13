@@ -1,0 +1,58 @@
+{
+  "split": 3,
+  "seed": 1546,
+  "fusion_weight": 0.05,
+  "monitor_corruptions": 163,
+  "selected": {
+    "field_compatibility": {
+      "epoch": 24,
+      "monitor_ap": 0.3097967580704456
+    },
+    "independent_fields": {
+      "epoch": 22,
+      "monitor_ap": 0.2987838527311326
+    },
+    "global_field_swaps": {
+      "epoch": 25,
+      "monitor_ap": 0.30533579407394773
+    },
+    "permuted_swap_labels": {
+      "epoch": 5,
+      "monitor_ap": 0.28876272741350084
+    }
+  },
+  "probe": [
+    {
+      "method": "field_compatibility",
+      "normal": 7249,
+      "altered": 3789,
+      "ap": 0.387010161607381,
+      "roc_auc": 0.5435302349290649,
+      "pair_concordance": 0.564528899445764
+    },
+    {
+      "method": "independent_fields",
+      "normal": 7249,
+      "altered": 3789,
+      "ap": 0.35043517390138845,
+      "roc_auc": 0.5107246070034287,
+      "pair_concordance": 0.501187648456057
+    },
+    {
+      "method": "global_field_swaps",
+      "normal": 7249,
+      "altered": 3789,
+      "ap": 0.3723891771790048,
+      "roc_auc": 0.5312126123565755,
+      "pair_concordance": 0.5547637899181842
+    },
+    {
+      "method": "permuted_swap_labels",
+      "normal": 7249,
+      "altered": 3789,
+      "ap": 0.3450669486511878,
+      "roc_auc": 0.49918899271369543,
+      "pair_concordance": 0.5054103985220375
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-"""Train and evaluate the final four-view OFA-TAD model with an 80-neighbor anchor."""
+"""Train and evaluate OFA-TAD with an 80/160-neighbor anchor and centered rank profiles."""
 
 import argparse
 import hashlib
@@ -8,50 +8,56 @@ import numpy as np
 import pandas as pd
 import torch
 
-from .metrics import load_results, paired_f1
-from .model import build_anchors, score, train
-from .protocol import (CSV_SHA256, MEASURES, METRIC_CODE, SEED_OFFSETS, SOURCE, SPLIT_CODE,
-                          load_split, official_splits, write_json)
+from .metrics import load_results
+from .model import score, train
 from .paths import FINAL_RESULTS as OUTPUT, display_path
-from .profiles import K, VIEWS, prepare_split
-METHODS = ('ofa_80', 'distance_80', 'equal_gate_80')
+from .profiles import PROFILE_RANKS, VIEWS, prepare_split
+from .protocol import (CSV_SHA256, MEASURES, METRIC_CODE, SEED_OFFSETS, SOURCE, SPLIT_CODE,
+                       official_splits, write_json)
+
+METHOD = 'ofa_multiscale'
 CAP = 0.12
+ANCHOR_WEIGHTS = (0.30, 0.30, 0.30, 0.10)
+
+
+def multiscale_anchor(profiles, wider=True, weights=ANCHOR_WEIGHTS):
+    weights = torch.tensor(weights, dtype=profiles['anchor_distances']['fit'].dtype)
+    result = {}
+    for group, distances in profiles['anchor_distances'].items():
+        local, broad = distances.unbind(dim=2)
+        view_scores = (local + broad) / 2 if wider else local
+        result[group] = view_scores @ weights
+    return result
 
 
 def run_split(split, offsets, root):
-    ids, profiles, _, audit, _ = prepare_split(split, extended=True)
-    anchor = build_anchors(profiles)['k80']
+    ids, profiles, audit = prepare_split(split)
+    anchor = multiscale_anchor(profiles)
+    inputs = profiles['ranked_profiles']
     for offset in offsets:
         seed = 543 + split + offset
-        model, best, history = train(profiles, anchor, CAP, False, seed)
+        model, best, history = train(inputs, anchor, CAP, seed)
         output = root / f'split_{split:02d}' / f'seed_{seed}'
         output.mkdir(parents=True, exist_ok=True)
-        scores = {
-            'ofa_80': score(model, profiles['pool'], anchor['pool']),
-            'distance_80': anchor['pool'].numpy(),
-            'equal_gate_80': score(model, profiles['pool'], anchor['pool'], uniform=True),
-        }
-        np.savez_compressed(output / 'scores.npz', row_number=ids, **scores)
+        scores = score(model, inputs['pool'], anchor['pool'])
+        np.savez_compressed(output / 'scores.npz', row_number=ids, **{METHOD: scores})
         torch.save(model.state_dict(), output / 'model.pt')
         pd.DataFrame(history).to_csv(output / 'training_curve.csv', index=False)
-        write_json(output / 'training.json', {'split': split, 'seed': seed, 'anchor_neighbors': 80,
-                                             'expert_neighbors': K, 'views': VIEWS, 'correction_cap': CAP,
+        write_json(output / 'training.json', {'split': split, 'seed': seed, 'anchor_neighbors': [80, 160],
+                                             'anchor_weights': ANCHOR_WEIGHTS, 'expert_ranks': PROFILE_RANKS,
+                                             'center_expert_profiles': True, 'views': VIEWS, 'correction_cap': CAP,
                                              'checkpoint': best, 'csv_sha256': CSV_SHA256, **audit})
         print(f'Split {split}, seed {seed}, selected epoch {best["epoch"]}', flush=True)
 
 
 def summarize(root):
-    entries, orders, labels = load_results(root, METHODS)
-    assert len(entries) == 45 and not entries.duplicated(['split', 'seed', 'method']).any()
-    summary = entries.groupby('method')[list(MEASURES)].mean().loc[list(METHODS)]
+    entries, _, labels = load_results(root, (METHOD,))
+    assert len(entries) == 15 and not entries.duplicated(['split', 'seed', 'method']).any()
+    summary = entries.groupby('method')[list(MEASURES)].mean()
     per_split = entries.groupby(['split', 'method'])[list(MEASURES)].mean()
-    intervals = paired_f1(orders, labels, METHODS)
-    observed = 100 * (summary.f1 - summary.loc['ofa_80', 'f1'])
-    np.testing.assert_allclose(intervals.f1_delta_pp, observed.to_numpy(), atol=1e-12)
     entries.to_csv(root / 'metrics_by_split_seed.csv', index=False)
     per_split.to_csv(root / 'metrics_by_split.csv')
     summary.to_csv(root / 'metrics_summary.csv')
-    intervals.to_csv(root / 'f1_paired_against_final.csv', index=False)
     splits = [{'split': split, 'train_rows': len(train_rows), 'test_rows': len(test),
                'test_fraud': int(labels[test].sum()),
                'official_test_order_sha256': hashlib.sha256((test + 1).astype('<i8').tobytes()).hexdigest()}

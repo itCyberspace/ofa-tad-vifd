@@ -7,11 +7,7 @@ PROJECT_ROOT = source_root if (source_root / 'pyproject.toml').is_file() else Pa
 DATA_CSV = PROJECT_ROOT / 'data' / 'carclaims.csv'
 RESULTS = PROJECT_ROOT / 'results'
 FINAL_RESULTS = RESULTS / 'final'
-WIDE_ABLATION_RESULTS = RESULTS / 'ablations' / 'wide'
-EARLY_ABLATION_RESULTS = RESULTS / 'ablations' / 'early'
-INITIAL_RESULTS = RESULTS / 'studies' / 'initial_transfer'
-DIAGNOSIS_RESULTS = RESULTS / 'studies' / 'gate_diagnosis'
-GEOMETRY_RESULTS = RESULTS / 'studies' / 'scale_geometry'
+ABLATION_RESULTS = RESULTS / 'ablations'
 
 
 def display_path(path):

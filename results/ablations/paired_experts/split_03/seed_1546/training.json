@@ -1,0 +1,58 @@
+{
+  "split": 3,
+  "seed": 1546,
+  "draws": 5,
+  "cap": 0.24,
+  "selected": {
+    "matched_profile_experts": {
+      "epoch": 17,
+      "matched_ap": 0.5299954415447911,
+      "matched_auc": 0.5285506671951381,
+      "matched_concordance": 0.6551724137931034,
+      "random_ap": 0.6102666006818445,
+      "random_auc": 0.6293301625049543,
+      "random_concordance": 0.7977011494252874,
+      "criterion": 0.5292730543699646
+    },
+    "attention_only": {
+      "epoch": 24,
+      "matched_ap": 0.5283553478355865,
+      "matched_auc": 0.5287409168978728,
+      "matched_concordance": 0.664367816091954,
+      "random_ap": 0.6098762941785756,
+      "random_auc": 0.6287435592548554,
+      "random_concordance": 0.7954022988505747,
+      "criterion": 0.5285481323667296
+    },
+    "unmatched_perturbations": {
+      "epoch": 9,
+      "matched_ap": 0.5302633063706301,
+      "matched_auc": 0.5285400977672083,
+      "matched_concordance": 0.6459770114942529,
+      "random_ap": 0.6109870850152841,
+      "random_auc": 0.6278927203065134,
+      "random_concordance": 0.7931034482758621,
+      "criterion": 0.5294017020689192
+    },
+    "permuted_pair_labels": {
+      "epoch": 0,
+      "matched_ap": 0.5197077192215486,
+      "matched_auc": 0.5237257233452239,
+      "matched_concordance": 0.6551724137931034,
+      "random_ap": 0.5905452711094116,
+      "random_auc": 0.6182269784647906,
+      "random_concordance": 0.7931034482758621,
+      "criterion": 0.5217167212833862
+    }
+  },
+  "mean_anchor_gap": {
+    "fit": {
+      "matched": 0.0385538674890995,
+      "random": 0.12909503281116486
+    },
+    "monitor": {
+      "matched": 0.039379093796014786,
+      "random": 0.13799074292182922
+    }
+  }
+}
