@@ -3,7 +3,6 @@
 \PassOptionsToPackage{numbers,compress}{natbib}
 \usepackage[preprint]{neurips_2026}
 \usepackage[T1]{fontenc}
-\usepackage[no-math]{fontspec}
 \usepackage{amsmath,amssymb,booktabs,graphicx,microtype,xcolor}
 \usepackage[hidelinks]{hyperref}
 \usepackage{url}
@@ -12,26 +11,21 @@
 \renewcommand{\ttdefault}{pcr}
 \lefthyphenmin=2
 \righthyphenmin=3
-\IfFontExistsTF{FandolSong-Regular.otf}{%
-  \newfontfamily\authornamefont{FandolSong-Regular.otf}%
-}{%
-  \newfontfamily\authornamefont{Droid Sans Fallback}%
-}
-\newcommand{\namedauthor}[2]{{\normalfont\authornamefont #1}\\{\normalfont\small #2}}
+\newcommand{\namedauthor}[2]{{\normalfont\bfseries #1}\\{\normalfont\small #2}}
 
 \title{\fontsize{16.8}{22}\selectfont
 Multi-Scale Neighborhood Scoring with Gated Experts\\
 for Tabular Insurance Fraud Detection}
 \author{%
-  \namedauthor{袁懿}{26113050348}\And
-  \namedauthor{胡智豪}{26113050377}\And
-  \namedauthor{吴优}{26113050378}\And
-  \namedauthor{郑意腾}{26213050509}\And
-  \namedauthor{肖楠}{26213050405}%
+  \namedauthor{Yi Yuan}{26113050348}\And
+  \namedauthor{Zhihao Hu}{26113050377}\And
+  \namedauthor{You Wu}{26113050378}\And
+  \namedauthor{Yiteng Zheng}{26213050509}\And
+  \namedauthor{Nan Xiao}{26213050405}%
 }
 \hypersetup{
   pdftitle={Multi-Scale Neighborhood Scoring with Gated Experts for Tabular Insurance Fraud Detection},
-  pdfauthor={袁懿, 胡智豪, 吴优, 郑意腾, 肖楠}
+  pdfauthor={Yi Yuan, Zhihao Hu, You Wu, Yiteng Zheng, Nan Xiao}
 }
 \graphicspath{{figures/}}
 \newcommand{\fone}{\ensuremath{\mathrm{F1}@923}}
@@ -234,4 +228,6 @@ On the official VIFD splits, a four-view multiscale neighborhood anchor achieves
 
 \appendix
 \input{appendix}
+\clearpage
+\input{checklist}
 \end{document}
