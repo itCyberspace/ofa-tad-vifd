@@ -1,0 +1,147 @@
+\section{Implementation and reproducibility}
+\label{app:settings}
+
+\paragraph{Data provenance and split construction.}
+We use the upstream \href{https://github.com/amazon-science/AnoLLM-large-language-models-for-tabular-anomaly-detection/blob/a051ba450743ea5a57175be305212464fb7bdc16/src/data_utils.py\#L493-L547}{split source} and \href{https://github.com/amazon-science/AnoLLM-large-language-models-for-tabular-anomaly-detection/blob/a051ba450743ea5a57175be305212464fb7bdc16/src/get_results.py\#L60-L76}{metric source} at commit \texttt{a051ba4}. The normal cases are shuffled and halved using the upstream generator seeded at 42. Every test set is the remaining normal half plus all known frauds, in the upstream shuffled order. The code checks both the original byte hash and the row IDs of the prediction artifacts. The file hash (SHA-256) is
+\begin{center}
+\small\texttt{a9ff2d9b5f2d7beb2d0bc99d7a74010a0a765147c0234cb0d8d0403bf6ace2d6}.
+\end{center}
+We use the Kaggle distribution of the Angoss Knowledge Seeker claims file \citep{kapoor2022vifd}. The public listing metadata identifies the Kaggle copy as CC0. The experiments use the original row order and we do not redistribute the raw claims. The upstream AnoLLM code and \href{https://huggingface.co/HuggingFaceTB/SmolLM-135M}{SmolLM-135M weights} list Apache-2.0 licenses.
+
+\paragraph{Input fields and views.}
+The 16 fields are accident month, week of month, weekday, vehicle make, accident area, claim weekday, claim month, claim week of month, vehicle-price band, time from policy to accident, time from policy to claim, past claim count band, vehicle age band, policyholder age band, agent type, and number of vehicles band. Ordinal categories follow training-set vocabularies in their prescribed order. Numeric grids use distinct values observed in the schema rows. A change in nominal or ordinal-token tag contributes one unit of squared Euclidean distance when the encoded tags differ, using one-hot indicators scaled by $1/\sqrt{2}$. Each distance percentile map uses a uniform-output quantile transformer with 1,000 quantiles and no subsampling.
+
+\paragraph{Architecture and training.}
+The profile ranks are 1, 2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 40, 50, 60, 70, and 80. Each positional embedding is initialized from a normal distribution with standard deviation 0.01. The scalar-to-width-16 encoder uses layer normalization and GELU. The attention network uses a width-16 tanh hidden layer followed by a scalar output, and expert heads and the gate use a width-16 GELU hidden layer. The last layer of each expert score is initialized to zero so that the model starts at the distance anchor. For split $i\in\{0,1,2,3,4\}$, the three training seeds are $543+i$, $1543+i$, and $2543+i$. Normal partitions and perturbation draws follow separate split-specific seeds in the implementation.
+
+The four perturbations use near-equal allocations. Extrapolation selects interior values and scales the donor difference by a uniform draw in $[0.5,1.5]$. Interpolation draws from a different cluster of a five-cluster mini-batch k-means fit and uses a fraction in $[0.35,0.65]$ of the donor difference. Gaussian noise has field-specific scale equal to the normal standard deviation with a floor of 0.65 before snapping to the grid. Mask-fill draws valid replacement values from normal queries. Each recipe redraws invalid or unchanged proposals. The mild monitoring task uses the training edit range. The stronger task chooses two to four positions when available.
+
+\paragraph{Mechanism controls.}
+Anchor-matched pair training runs for up to 30 epochs with the same optimizer settings as the full model, and selects the checkpoint by mean AP and ROC-AUC on separately constructed matched monitoring pairs, including epoch zero. The objective uses softplus on the signed score difference, upweights training pairs anchored near the top normal tail, and penalizes squared residual magnitude. The matched expert adds a width-16 profile-level context encoder to the attention pooled vector.
+
+The field-swap probe uses a five-cluster model on one-hot encoded fields to define local donor groups. It assigns each row one field and permutes the selected nonmissing values within each donor group. Only actual value changes are labeled positive. When scoring the probe, unchanged copies are excluded, so the entire batch preserves marginals but the subset of changed copies can have a different value distribution. This motivates reporting the independent-field control. For each field, the expert uses an eight-dimensional value embedding. The contextual variant also reads all embeddings through a width-64 network and adds one contextual scalar per field. The model uses weighted binary cross-entropy on field-change labels, trains for 25 epochs with AdamW at learning rate $0.002$, and selects by monitoring AP. Row-level compatibility uses log-sum-exp over the field logits. For the real-fraud experiment the compatibility score is mapped to its empirical normal percentile, then blended as $0.95[s(x)/4+0.5]+0.05p_{\mathrm{compat}}(x)$.
+
+\paragraph{Reproduction commands.}
+Use Python 3.12 with the pinned dependencies in \texttt{requirements.txt}. Place the original CSV at \texttt{data/carclaims.csv} or set \texttt{VIFD\_CSV}. From the project root, run the commands below. Skip the four original training commands if the recorded scores and weights are present. The published values come from Tables 2, 8 and 9 of \citet{tsai2025anollm}. The local short-run comparison is supplied as a per-split metric archive.
+
+{\small
+\begin{verbatim}
+python -m pip install -e .
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python -m ofa_tad
+python -m ofa_tad.ablations.multiscale
+python -m ofa_tad.experiments.paired_experts
+python -m ofa_tad.experiments.field_compatibility
+python -m ofa_tad.experiments.paper_evaluation
+python paper/make_figures.py
+\end{verbatim}
+}
+The figure script additionally uses Matplotlib. New baseline fitting, score alignment, and bootstrap evaluation were run on a single Intel Xeon Gold 6530 CPU worker with numerical libraries limited to one thread. One complete repeat took 43 seconds with 761 MiB peak resident memory. Historical training times and peak memory for the archived runs are unavailable. Additional exploratory runs informed the design choices.
+
+\paragraph{Paired intervals and cutoff ties.}
+We resample the union of test case IDs separately within each ground-truth class, using multiplicities from 1,000 draws and a fixed bootstrap seed of 65112. Within each draw, AP and ROC-AUC use weighted score tie groups. To recompute \fone, the ranked list is walked with each record's bootstrap multiplicity until the budget is exhausted. Quota 923 is retained because all splits contain every positive and stratification preserves their total weight. This method conditions on the trained models. Bootstrap draws do not repeat fitting or model selection. At the original cutoff the evaluation first shuffles the test row order using seed $42+i$ and uses the upstream partial selection. For the nested queue analysis, cases are then sorted by score, preserving the original selection order across the 923 tie boundary and using the split permutation within either side of tied groups.
+
+\section{Additional results}
+\label{app:additional}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Full-model performance by official split. Each row averages three training seeds.}
+  \small
+  \begin{tabular}{crrrr}
+    \toprule
+    Split & AP & ROC-AUC & \fone\ (\%) & Hits \\
+    \midrule
+    0 & .1444 & .5703 & 17.30 & 159.7 \\
+    1 & .1437 & .5704 & 17.30 & 159.7 \\
+    2 & .1458 & .5724 & 17.66 & 163.0 \\
+    3 & .1432 & .5692 & 17.33 & 160.0 \\
+    4 & .1467 & .5716 & 17.26 & 159.3 \\
+    \bottomrule
+  \end{tabular}
+  \label{tab:splits}
+\end{table}
+
+Table~\ref{tab:paired-proxy} reports the additional contrasts in the anchor-matched pair experiment. The first-draw group retains the same recipes and samples one of the five candidates before any anchor comparison. Matching reduces the anchor gap by design. The first-draw variant has a higher review hit count than the matched variant, and their pointwise AP and ROC-AUC intervals include zero. The monitoring columns describe the task used to select checkpoints.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Pair-ranking variants averaged over the five splits and three seeds. Monitoring evaluates the anchor-matched pseudo-anomaly pairs. The last three columns use genuine test fraud labels.}
+  \small
+  \begin{tabular}{lrrrrr}
+    \toprule
+    Variant & \multicolumn{2}{c}{Synthetic monitoring} & \multicolumn{3}{c}{Real fraud} \\
+    \cmidrule(lr){2-3}\cmidrule(lr){4-6}
+    & AP & ROC-AUC & AP & ROC-AUC & \fone\ (\%) \\
+    \midrule
+    Matched, context + attention & .5279 & .5310 & .1447 & .5706 & 16.40 \\
+    Matched, attention only & .5276 & .5302 & .1446 & .5707 & 16.46 \\
+    First draw, context + attention & .5298 & .5320 & .1446 & .5707 & 16.97 \\
+    Matched, half reversed labels & .5221 & .5260 & .1444 & .5695 & 17.31 \\
+    \bottomrule
+  \end{tabular}
+  \label{tab:paired-proxy}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Differences relative to the full model. Entries are variant minus full with 95\% paired percentile intervals. AP and ROC-AUC differences are scaled by 100, as are F1 differences, so all entries use percentage points.}
+  \small
+  \begin{tabular}{lrrr}
+    \toprule
+    Variant & $\Delta$AP & $\Delta$ROC-AUC & $\Delta$\fone \\
+    \midrule
+    Distance anchor & $-.02$ [$-.05,.01$] & $-.12$ [$-.22,-.03$] & $-.01$ [$-.15,.09$] \\
+    Standardized kNN & $-.84$ [$-1.46,-.27$] & $-1.08$ [$-1.72,-.47$] & $-3.16$ [$-5.05,-1.38$] \\
+    Min--max kNN & $-.38$ [$-.95,.15$] & $-.27$ [$-1.12,.61$] & $-1.62$ [$-3.12,.19$] \\
+    Standardized LOF & $-1.85$ [$-2.78,-1.06$] & $-3.61$ [$-4.97,-2.23$] & $-4.41$ [$-6.43,-2.31$] \\
+    Isolation Forest & $-1.36$ [$-2.05,-.79$] & $-2.28$ [$-3.22,-1.39$] & $-1.91$ [$-3.64,-.22$] \\
+    \bottomrule
+  \end{tabular}
+  \label{tab:paired}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Mean fraud hits and queue turnover for the full model against the identical distance anchor. A replacement is a claim admitted into the full-model queue and paired with one removed from the anchor queue.}
+  \small
+  \begin{tabular}{rrrrrrr}
+    \toprule
+    Reviews & Full hits & Anchor hits & Shared claims & Replacements & Fraud added & Fraud displaced \\
+    \midrule
+    250 & 45.07 & 45.00 & 249.73 & 0.27 & 0.07 & 0.00 \\
+    500 & 94.20 & 94.20 & 498.13 & 1.87 & 0.40 & 0.40 \\
+    923 & 160.33 & 160.20 & 915.20 & 7.80 & 1.07 & 0.93 \\
+    1500 & 237.00 & 238.20 & 1465.33 & 34.67 & 4.20 & 5.40 \\
+    \bottomrule
+  \end{tabular}
+  \label{tab:queues}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Complete multiscale ablations. Differences are variant minus full in percentage points. To remove a perturbation, the training examples assigned to that recipe are regenerated with the other three recipes. The total number of pairs and the monitoring data stay fixed.}
+  \small
+  \begin{tabular}{lrrrr}
+    \toprule
+    Variant & AP & ROC-AUC & \fone\ (\%) & $\Delta$\fone\ [95\% interval] \\
+    \midrule
+    Full model & .1448 & .5708 & 17.37 & --- \\
+    Distance anchor only & .1446 & .5696 & 17.36 & $-.014$ [$-.152,.087$] \\
+    Fixed uniform gate & .1448 & .5709 & 17.35 & $-.022$ [$-.101,.051$] \\
+    Mean pooling & .1446 & .5696 & 17.36 & $-.014$ [$-.152,.087$] \\
+    No positional encoding & .1449 & .5695 & 17.31 & $-.065$ [$-.217,.043$] \\
+    No centering & .1446 & .5699 & 17.36 & $-.014$ [$-.152,.087$] \\
+    First 20 ranks only & .1446 & .5698 & 17.35 & $-.022$ [$-.159,.058$] \\
+    80-neighbor anchor only & .1451 & .5719 & 17.05 & $-.318$ [$-.564,.044$] \\
+    Uniform anchor weights & .1449 & .5712 & 16.67 & $-.701$ [$-1.329,-.029$] \\
+    Unbounded correction & .1323 & .5602 & 13.89 & $-3.481$ [$-5.729,-1.263$] \\
+    Experts only & .1309 & .5409 & 14.28 & $-3.091$ [$-4.637,-1.379$] \\
+    No extrapolation & .1449 & .5712 & 17.35 & $-.022$ [$-.116,.051$] \\
+    No interpolation & .1447 & .5701 & 17.40 & $+.029$ [$-.087,.188$] \\
+    No Gaussian noise & .1448 & .5710 & 17.36 & $-.014$ [$-.101,.065$] \\
+    No mask-fill & .1447 & .5705 & 17.36 & $-.007$ [$-.087,.087$] \\
+    \bottomrule
+  \end{tabular}
+  \label{tab:ablation}
+\end{table}

@@ -1,0 +1,237 @@
+% !TeX program = xelatex
+\documentclass{article}
+\PassOptionsToPackage{numbers,compress}{natbib}
+\usepackage[preprint]{neurips_2026}
+\usepackage[T1]{fontenc}
+\usepackage[no-math]{fontspec}
+\usepackage{amsmath,amssymb,booktabs,graphicx,microtype,xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+\renewcommand{\encodingdefault}{T1}
+\renewcommand{\rmdefault}{ptm}
+\renewcommand{\ttdefault}{pcr}
+\lefthyphenmin=2
+\righthyphenmin=3
+\IfFontExistsTF{FandolSong-Regular.otf}{%
+  \newfontfamily\authornamefont{FandolSong-Regular.otf}%
+}{%
+  \newfontfamily\authornamefont{Droid Sans Fallback}%
+}
+\newcommand{\namedauthor}[2]{{\normalfont\authornamefont #1}\\{\normalfont\small #2}}
+
+\title{\fontsize{16.8}{22}\selectfont
+Multi-Scale Neighborhood Scoring with Gated Experts\\
+for Tabular Insurance Fraud Detection}
+\author{%
+  \namedauthor{袁懿}{26113050348}\And
+  \namedauthor{胡智豪}{26113050377}\And
+  \namedauthor{吴优}{26113050378}\And
+  \namedauthor{郑意腾}{26213050509}\And
+  \namedauthor{肖楠}{26213050405}%
+}
+\hypersetup{
+  pdftitle={Multi-Scale Neighborhood Scoring with Gated Experts for Tabular Insurance Fraud Detection},
+  pdfauthor={袁懿, 胡智豪, 吴优, 郑意腾, 肖楠}
+}
+\graphicspath{{figures/}}
+\newcommand{\fone}{\ensuremath{\mathrm{F1}@923}}
+\newcommand{\pp}{\,\text{pp}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Fraud screening often means ranking claims under a fixed review budget. We study whether a trainable correction improves a strong neighborhood score when only legitimate claims are available for fitting. On the Vehicle Insurance Fraud Detection benchmark, we compare a four-view, 80/160-neighbor distance anchor with the same score augmented by gated experts trained on perturbed normal claims. Across five published splits and three training seeds per split, the full model reaches average precision (AP) of 0.1448, ROC-AUC of 0.5708, and 17.37\% \fone, versus 0.1446, 0.5696, and 17.36\% for the distance anchor. The correction adds 0.00123 ROC-AUC (95\% paired interval [0.00032, 0.00223]) and 0.014 percentage points of \fone\ ([$-0.087$, 0.152]). At 923 reviews it replaces 7.8 claims and adds 0.13 fraud detections on average. A marginal-preserving field-swap experiment improves synthetic pair concordance by 3.93 percentage points over independent-field scoring, while the corresponding real-fraud results show no improvement over the original scorer. Matched classical baselines and a review-budget analysis put these effects in context. Prior model selection on this public benchmark makes the findings exploratory.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Fraud investigators review a limited number of claims. A scoring model is useful insofar as it ranks fraudulent claims high enough to enter that queue. This distinction matters with rare events. Improving the relative order of claims throughout a test set can raise ROC-AUC while producing little change near the review cutoff. A comparison at one cutoff can also hide reversals at other workloads. Claims data add a modeling problem because a field can be nominal, ordered, or absent, and a plausible value can be unusual in combination with the rest of the record.
+
+We study this problem in a normal-only fitting setting. AnoLLM motivates one approach: serialize mixed-type rows and score the negative log likelihood under a model trained on normal rows \citep{tsai2025anollm}. OFA-TAD motivates another: retrieve normal neighbors under several feature transformations, then learn to score their distance profiles from pseudo-anomalies \citep{li2026ofa}. We build on the latter to study a specific question on the Vehicle Insurance Fraud Detection benchmark (VIFD)~\citep{kapoor2022vifd}. Once a strong multiscale distance score is available, how much do learned profiles add to genuine fraud ranking and fixed-budget screening?
+
+We make three contributions. First, we specify a normal-only adaptation of OFA-TAD whose learned score is a bounded correction to a distance anchor fitted within each split. This permits a matched comparison with exactly the same anchor. Second, we evaluate the correction using classical baselines on the same features and test sets, case-level paired intervals, and nested review queues. This shows how modest changes in aggregate ranking translate into changes to the actual list of claims selected. Third, we test what pseudo-anomaly supervision teaches by using pair-label and field-swap controls. In this setting, gains on controlled synthetic anomalies are easier to detect than gains on real fraud. The study concerns claim-level tabular ranking on VIFD. Its prior use for model selection limits the generality of the findings.
+
+\section{Related work}
+
+\paragraph{Normality in mixed-type data.}
+Nearest-neighbor detectors use distance to the reference population to identify isolated records \citep{ramaswamy2000outliers}. Local Outlier Factor (LOF) compares local reachability densities, and Isolation Forest uses the ease with which random splits isolate a record \citep{breunig2000lof,liu2008isolation}. Evaluations across tabular datasets show that the choice of detector depends on anomaly type and supervision \citep{han2022adbench}. VIFD lets us compare several notions of normality under common feature access and measure their consequences at specific review budgets.
+
+\paragraph{Likelihood and learned neighborhood profiles.}
+AnoLLM fine-tunes pretrained language models on field--value sequences and averages token-level likelihood scores over field orders. The method can exploit the field names and uses length normalization for textual features \citep{tsai2025anollm}. OFA-TAD instead learns from multi-view neighbor distances, with transfer to unseen tabular datasets as its objective \citep{li2026ofa}. Our adaptation uses per-split normal reference data and per-split fitting. We use the shared idea of view-specific distance profiles to test what a trainable residual adds beyond a direct distance score on the same claims.
+
+\section{Task and model}
+\label{sec:method}
+
+Let $x$ be a claim and $y\in\{0,1\}$ its verified fraud label. Training uses claims with $y=0$. At test time a score $s(x)$ ranks the claims from most to least anomalous. The review queue at budget $K$ contains the top $K$ records. The aim is to maximize the number of recorded frauds within that queue. Figure~\ref{fig:architecture} summarizes the scoring paths.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\linewidth]{architecture.pdf}
+  \caption{The same four metric views feed the distance anchor and the trainable residual. Quantile mappings use fitting queries, and retrieval uses a disjoint normal reference set. The dashed path indicates synthetic supervision during fitting.}
+  \label{fig:architecture}
+\end{figure}
+
+\subsection{Mixed-type representations and the distance anchor}
+
+Each view represents nominal values by indicators. Ordered values retain their ordering, and missing or unordered values in an ordered field receive a separate tag. The ordered coordinate uses the training median when such a tag is present. The four views apply the raw value, standardization, min--max scaling, or the empirical midrank of each ordered coordinate. The schema and encoding parameters use normal reference and fitting rows. We use Euclidean distance within each view and retain the nearest 160 reference claims.
+
+Let $d_{v,j}(x)$ be the distance to the $j$th nearest normal claim in view $v$. For neighborhood size $k\in\{80,160\}$, let $Q_{v,k}$ be the empirical quantile mapping of the mean distance over the first $k$ neighbors, fitted on normal fitting queries. The anchor is the weighted mean of the resulting percentiles,
+\begin{equation}
+  p_{v,k}(x)=Q_{v,k}\!\left(\frac{1}{k}\sum_{j=1}^k d_{v,j}(x)\right),\qquad
+  b(x)=\sum_{v=1}^4 w_v\frac{p_{v,80}(x)+p_{v,160}(x)}{2},
+  \label{eq:anchor}
+\end{equation}
+where $w=(0.30,0.30,0.30,0.10)$ in the order above. Mapping each summary to a percentile makes the views comparable despite their different distance scales. The two neighborhood sizes respond to different extents of the reference distribution. The weights and neighborhood sizes are fixed across runs and reflect prior exploratory model selection.
+
+\subsection{Rank profiles and bounded expert correction}
+
+For each view, we extract distances at 20 selected neighbor ranks up to rank 80 (Appendix~\ref{app:settings}). At each rank, a separate quantile map fitted on the normal fitting queries gives $q_{v,j}(x)$. The expert reads $4(q_{v,j}-\bar q_v)$, so its input records how the rank-wise percentiles vary around the mean for that claim. A width-16 encoder and position embeddings transform each scalar. Attention pooling produces one view representation, and a small feed-forward network returns expert evidence $e_v(x)$. Another network reads the four pooled representations and applies softmax to produce per-claim weights $g_v(x)$. The final score is
+\begin{equation}
+  s(x)=4[b(x)-0.5]+r(x),\qquad
+  r(x)=0.12\,\tanh\!\left(\sum_{v=1}^{4}g_v(x)e_v(x)\right).
+  \label{eq:score}
+\end{equation}
+The cap limits what the expert can change. If two claims have anchor values that differ by more than 0.06, their anchor contribution differs by more than 0.24, the maximum difference between their residuals. The correction therefore preserves their pairwise order. This makes marginal changes near a review cutoff an important part of evaluation.
+
+\subsection{Normal-only supervision}
+
+Each fitting query is paired with one perturbed version. The four recipes are extrapolation away from a normal donor, interpolation with a donor from another cluster, Gaussian noise, and replacement of a value by a donor's value after masking. Mild perturbations select one or two positions. Extrapolation, interpolation, and noise operate on ordered positions, and interpolation may additionally replace a nominal value. Generation preserves missing positions, snaps ordered values onto their legal grids, and retries proposals that match a known normal row.
+
+We minimize the mean squared error between $\sigma(s(x))$ and the binary normal-versus-perturbed label. Two KL penalties encourage uniform gate usage, with weights 0.01 for mean gate usage in the batch and 0.025 for average per-claim usage. The model trains for 30 epochs with AdamW, a $10^{-3}$ learning rate, weight decay 0.01, and up to 128 pairs per batch. A disjoint set of normal monitoring queries and two levels of perturbations of those queries determine the checkpoint. The selection score averages AP and ROC-AUC over the two monitoring tasks.
+
+\section{Experimental design}
+\label{sec:protocol}
+
+\paragraph{Dataset and splits.}
+The original \texttt{carclaims.csv} contains 15,420 claims, including 923 labeled frauds. The five official AnoLLM splits use 7,248 normal claims for training and 8,172 claims for testing (7,249 normal and all 923 frauds). Within each split we reserve 4,348 normal reference rows, 2,465 normal fitting queries, and 435 normal monitoring queries. The model uses 16 intake fields listed in Appendix~\ref{app:settings}. Identifiers, liability, and coverage attributes are excluded. We audit the source file hash and match the official row orders. The splits share the same 923 fraud cases and have overlapping normal test sets. Each learned neighborhood setting is run with three seeds per split.
+
+\paragraph{Baselines.}
+Our closest control is the unchanged anchor $b(x)$. We additionally fit classical detectors with the same 16 fields, encodings, and 4,348 normal reference rows. Two single-view kNN baselines use the mean of the 80- and 160-neighbor mean distances in either the standardized or min--max view. LOF uses 80 neighbors in the standardized view and scores queries in novelty mode. Isolation Forest uses the standardized view, 200 trees with up to 256 samples per tree, and the same three run seeds. These settings reuse the scale and preprocessors of the primary model. The classical comparisons concern these configurations.
+
+We also include two types of text-model comparison. The local short-run AnoLLM uses the same intake fields and official test sets, starting from SmolLM-135M weights. It fits all 7,248 training normals with an effective batch of 128 for 64 optimizer steps in each split and uses 21 evaluation permutations. We show the published 135M and 360M results separately, since the local 16-field run uses a shorter schedule and a different feature protocol from the published benchmark. The upstream VIFD script specifies 2,000 optimizer steps. Published comparisons lack aligned case-level scores.
+
+\paragraph{Metrics and uncertainty.}
+AP and ROC-AUC describe the full ranking. At budget $K$, precision and recall are $h(K)/K$ and $h(K)/923$, respectively, where $h(K)$ is the number of frauds reviewed. The upstream benchmark sets $K=923$, at which precision, recall, and F1 all equal $h(923)/923$. We report this retrospective operating point and examine review counts from 100 to 1,500. A fixed split-specific permutation and the official selection rule handle boundary ties at 923. Other budgets are prefixes of the same descending order. A uniformly random review queue has expected precision $923/8172=11.29\%$.
+
+We average run-level metrics and use 1,000 label-stratified case bootstrap draws for paired differences. A draw uses the same weights for a case across splits, seeds, and methods. This preserves pairing and accounts for the reuse of fraud cases. We report percentile intervals conditional on the fitted scores and available benchmark cases. The intervals are pointwise, with no correction for multiple comparisons or for prior model selection.
+
+\section{Results}
+\label{sec:results}
+
+\subsection{Baseline comparisons}
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Official VIFD splits. AP and ROC-AUC are on the unit scale. \fone\ is a percentage, and hits is the mean number of frauds among 923 reviewed claims. Published scores use the upstream feature and training protocol. The published hit counts are approximations from rounded F1 values.}
+  \label{tab:main}
+  \small
+  \begin{tabular}{lrrrr}
+    \toprule
+    Method & AP & ROC-AUC & \fone\ (\%) & Hits \\
+    \midrule
+    AnoLLM-135M, published & .1410 & .5690 & 16.20 & $\approx$149.5 \\
+    AnoLLM-360M, published & .1430 & .5550 & 17.40 & $\approx$160.6 \\
+    \midrule
+    AnoLLM-135M, local 64-step & .1358 & .5600 & 14.69 & 135.6 \\
+    Standardized kNN & .1364 & .5600 & 14.21 & 131.2 \\
+    Min--max kNN & .1410 & .5681 & 15.75 & 145.4 \\
+    Standardized LOF & .1263 & .5347 & 12.96 & 119.6 \\
+    Isolation Forest & .1312 & .5480 & 15.46 & 142.7 \\
+    Multi-view distance anchor & .1446 & .5696 & 17.36 & 160.2 \\
+    Full gated neighborhood model & .1448 & .5708 & 17.37 & 160.3 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The full model and the anchor have the highest AP and ROC-AUC point estimates in Table~\ref{tab:main}. The full model improves \fone\ by 1.17 percentage points over the published 135M result, while the published 360M \fone\ rounds to 17.40\%, close to 17.37\%. The local short-run 135M reaches 14.69\% at that quota. The strongest single-view comparator at 923 reviews is min--max kNN (15.75\%). The full model's paired advantage over this baseline is 1.62 percentage points with interval [$-0.19$, 3.12], so the observed ordering remains uncertain. Standardized kNN, LOF, and Isolation Forest have lower fixed-quota scores, with paired differences in favor of the full model whose pointwise intervals exclude zero (Appendix~\ref{app:additional}). The gap between the two single-view kNN variants illustrates the effect of representation under a common scoring rule.
+
+The direct comparison with the same multi-view anchor isolates the residual. With the expert, AP rises by 0.00021 (95\% interval [$-0.00007$, 0.00050]), ROC-AUC rises by 0.00123 ([0.00032, 0.00223]), and \fone\ rises by 0.014 percentage points ([$-0.087$, 0.152]). The observed improvement is most evident in whole-list pair ordering. At the benchmark review quota, the added value is small and the interval spans both gains and losses.
+
+\subsection{Review budgets and queue turnover}
+\label{sec:queues}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\linewidth]{review_budgets.pdf}
+  \caption{Official test queues, averaged across 15 split--seed runs. Left: precision for the full model, its distance anchor, and the stronger single-view kNN baseline at 923 reviews. The horizontal reference is the test prevalence. Right: additional frauds reviewed with the expert correction relative to the same anchor, with zero shown as a horizontal dotted line. The vertical line marks the original benchmark budget.}
+  \label{fig:queues}
+\end{figure}
+
+Figure~\ref{fig:queues} asks how many cases the experts add at different workloads. The full model places about 45.1 frauds in the first 250 reviews and 94.2 in the first 500, versus 45.0 and 94.2 for the anchor. At 1,500 reviews, the full score averages 237.0 frauds and the anchor averages 238.2. These workload comparisons show that the expert's incremental gain varies locally within the ranking.
+
+At 923 reviews, the full model and anchor share an average of 915.2 of the 923 reviewed claims (98.33\% mean Jaccard similarity). Each of the 7.8 mean replacements exchanges one case inside the anchor queue for one outside it. The full model adds 1.07 fraud cases and displaces 0.93, a net gain of 0.13. Across 15 runs the number of frauds increases in five, decreases in five, and stays the same in five. Because the runs share cases and splits, these tallies describe the paired queues. Appendix~\ref{app:additional} reports turnover at additional workloads.
+
+\subsection{What drives the score?}
+\label{sec:ablation}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\linewidth]{ablation_intervals.pdf}
+  \caption{Matched component ablations. Each point is the mean variant-minus-full change at 923 reviews. Bars are 95\% case-paired percentile intervals. The right panel magnifies the neighborhood of zero. Removing the distance term and the cap each involves retraining.}
+  \label{fig:ablation}
+\end{figure}
+
+Removing the gate, replacing attention with uniform pooling, dropping position embeddings, removing centering, or keeping only the nearest 20 rank inputs changes \fone\ by at most 0.065 percentage points. Their paired intervals include zero (Figure~\ref{fig:ablation}). Both the anchor construction and the score composition have larger effects. Using only 80 neighbors for the anchor improves AP from 0.1448 to 0.1451 and ROC-AUC from 0.5708 to 0.5719 while lowering \fone\ to 17.05\%. Uniform anchor weights yield 16.67\% at 923 reviews, a paired difference of $-0.70$ percentage points ([$-1.33$, $-0.03$]). Training the experts without a cap drops \fone\ to 13.89\%, and training the capped experts without the distance anchor yields 14.28\%. These are comparisons among implemented scoring systems. They show the cost of giving synthetic-trained scores greater control over the ranking in this setup.
+
+With the training sample count and monitoring task held fixed, removing any one perturbation changes \fone\ between $-0.022$ and $+0.029$ percentage points. All four paired intervals span zero. Appendix~\ref{app:additional} gives the complete ablation results, including the AP and ROC-AUC trade-offs.
+
+\subsection{Does synthetic supervision transfer to real fraud?}
+\label{sec:transfer}
+
+\paragraph{Anchor-matched perturbation pairs.}
+We generate five perturbations per normal fit query and select the candidate closest in anchor score. This reduces the mean absolute training anchor gap from 0.1262 for the first draw to 0.0387. A separate expert variant uses a pairwise ranking objective and allows a wider residual cap of 0.24. Its label control reverses half the training pair orientations. Correct labels yield AP 0.1447 and ROC-AUC 0.5706 on real fraud, versus 0.1444 and 0.5695 with half of the pair labels reversed. The paired intervals span zero for both differences. At 923 reviews, keeping all the correct labels yields 16.40\%, versus 17.31\% for the label control, a paired difference of $-0.90$ percentage points ([$-1.50$, $-0.09$]). This controlled comparison shows that the direction of the objective's effect can depend on where in the review ranking we measure it.
+
+\paragraph{Marginal-preserving field swaps.}
+The second probe tests whether a model detects a mismatch between fields when the corruption preserves the histogram of each field over the full batch and keeps missing entries in place. We fit a separate field-compatibility model to detect which value changed after swaps among similar normal queries. We compare it to independent-field scoring, swaps over the whole training sample, and per-field shuffling of the training labels. After training and checkpoint selection, we draw fresh common probe swaps on the 7,249 normal test rows in each split. On average, 3,710 rows actually change. We measure pair concordance as the proportion of swapped rows scored above their unmodified counterparts, with half credit for ties. We then blend each compatibility score into the frozen full model at weight 0.05 and run the genuine fraud evaluation.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Field-swap probe. Synthetic metrics use each compatibility expert directly. Real \fone\ uses its 5\% blend with the frozen full scorer, which by itself achieves 17.37\%. Pair concordance is 50\% under random ordering.}
+  \label{tab:swap}
+  \small
+  \begin{tabular}{lrrrr}
+    \toprule
+    Variant & Synth. AP & Synth. ROC-AUC & Pair conc. (\%) & Real \fone\ (\%) \\
+    \midrule
+    Context + local swaps & .3654 & .5311 & 53.80 & 17.08 \\
+    Independent fields & .3508 & .5151 & 49.86 & 17.18 \\
+    Context + global swaps & .3663 & .5309 & 53.25 & 17.12 \\
+    Shuffled swap labels & .3423 & .5012 & 50.23 & 17.20 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\linewidth]{synthetic_transfer.pdf}
+  \caption{Split-level results for field compatibility. Circles show split means over three seeds and diamonds show the five-split mean. The synthetic reference is chance concordance. The real-fraud reference is the full model before blending.}
+  \label{fig:transfer}
+\end{figure}
+
+Contextual local-swap scoring improves synthetic pair concordance by 3.93 percentage points over independent fields and 3.57 over shuffled labels (Table~\ref{tab:swap}). Both gains have the same direction in all five splits. Local swaps have slightly higher concordance than global swaps, while global swaps have slightly higher synthetic AP. The contextual local-swap blend drops real \fone\ by 0.29 percentage points ([$-0.48$, 0.05]). Figure~\ref{fig:transfer} shows the contrast across splits. The probe supports the ability to detect the constructed inconsistencies. It provides little evidence that these inconsistencies coincide with fraud at the review cutoff.
+
+\section{Discussion and limitations}
+\label{sec:limits}
+
+\paragraph{Implications for screening.}
+The distance anchor secures most of the observed fixed-budget performance. The expert correction changes only a small portion of the review queue at the benchmark cutoff, even though the paired ROC-AUC contrast favors the correction. This explains why using full-ranking metrics alone would overstate the practical difference for this workload. A matching or field-swap task can probe specific interactions, but an increase in the synthetic score has limited value as a model selection criterion unless its relationship to genuine fraud is established.
+
+\paragraph{Selection and external validity.}
+The method uses normal records and synthetic monitoring data for fitting and checkpoint selection. Earlier experiments used the public test cases for choosing structures and hyperparameters. All five splits reuse the same fraud population, and the three seeds assess training variation within each split. The paired intervals therefore describe the available test cases under the completed configurations. An independently collected or temporally held-out test population would be required to evaluate generalization. The evidence is limited to insurance claims and the benchmark's setting.
+
+\paragraph{Operational scope and cost.}
+The benchmark assumes verified normal reference claims and ranks records retrospectively. At 923 reviews, the full model's 160.3 mean labeled frauds imply 762.7 reviewed claims with normal labels. Increased review capacity also changes the relative mix of alerts, and a known fraud count is unavailable when setting a prospective capacity. Scores are intended for prioritization of human review. Investigation delays, subgroup disparities, calibration, shifts in normal claims, and the impact of contaminated reference sets remain unmeasured. Exact neighbor retrieval computes distances to the whole reference library in each view. Its arithmetic scales linearly with the reference library size per query, for fixed feature dimensions and number of views.
+
+\section{Conclusion}
+
+On the official VIFD splits, a four-view multiscale neighborhood anchor achieves 17.36\% \fone. Adding a gated, capped residual improves ROC-AUC by 0.00123 and adds 0.13 fraud detections per 923 reviews on average, with the paired \fone\ interval spanning zero. The synthetic probes show detectable field and label signals, with no corresponding gain in fixed-budget real-fraud detection. These results motivate reporting a matched distance anchor and auditing review queues when assessing synthetic-trained anomaly scorers.
+
+\clearpage
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\appendix
+\input{appendix}
+\end{document}
